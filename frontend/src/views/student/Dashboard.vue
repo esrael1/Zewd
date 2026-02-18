@@ -1,96 +1,88 @@
 <template>
-    <div class="min-h-screen bg-gray-100 flex flex-col">
-        <!-- Navbar -->
-        <nav class="bg-indigo-600 text-white px-6 py-4 flex justify-between items-center shadow-md">
-            <div>
-                <h1 class="text-xl font-bold">Student Dashboard</h1>
-                <p class="text-sm text-indigo-200" v-if="stats.teacher">{{ stats.teacher }}'s Academy</p>
+    <div class="min-h-screen bg-slate-50 flex overflow-x-hidden">
+        <!-- Sidebar -->
+        <Sidebar 
+            :active-tab="currentTab" 
+            :student="studentProfile" 
+            :student-name="authStore.user?.name"
+            :is-open="isSidebarOpen"
+            @select="currentTab = $event" 
+            @logout="handleLogout" 
+            @close="isSidebarOpen = false"
+        />
+
+        <!-- Mobile Header -->
+        <header class="fixed top-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-md z-40 flex items-center px-6 border-b border-slate-100 lg:hidden">
+            <button @click="isSidebarOpen = true" class="p-2 -ml-2 text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+            <div class="ml-4 flex items-center space-x-2">
+                <div class="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold italic">Z</div>
+                <span class="font-bold text-slate-900 tracking-tight">ZEWD</span>
             </div>
-            <button @click="logout" class="bg-indigo-800 px-4 py-2 rounded hover:bg-indigo-900">Logout</button>
-        </nav>
+        </header>
 
-        <div class="flex-1 p-6">
-             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                 <div class="bg-white p-6 rounded-lg shadow">
-                     <h3 class="text-gray-500 font-bold uppercase text-sm">My Grade</h3>
-                     <p class="text-2xl font-bold text-gray-800">{{ stats.grade }}</p>
-                 </div>
-                 <div class="bg-white p-6 rounded-lg shadow">
-                     <h3 class="text-gray-500 font-bold uppercase text-sm">Upcoming Classes</h3>
-                     <p class="text-2xl font-bold text-green-600">{{ stats.live_classes_count }}</p>
-                 </div>
-             </div>
+        <!-- Main Content -->
+        <main class="flex-1 lg:ml-64 p-6 lg:p-10 min-h-screen pt-24 lg:pt-10 transition-all duration-300">
+            <transition name="fade-slide" mode="out-in">
+                <div :key="currentTab">
+                    <Overview v-if="currentTab === 'Overview'" 
+                        :stats="stats" 
+                        :student-name="authStore.user?.name"
+                        :teacher-name="stats.teacher"
+                        :grade="stats.grade"
+                        @goToLive="currentTab = 'Live Classes'"
+                    />
 
-             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                 <!-- Subjects & Materials -->
-                 <div class="bg-white rounded-lg shadow overflow-hidden">
-                     <h2 class="bg-gray-50 px-6 py-4 font-bold border-b">My Subjects</h2>
-                     <div class="divide-y">
-                         <div v-for="subject in subjects" :key="subject.id" class="p-4">
-                             <div class="flex justify-between items-center cursor-pointer" @click="toggleSubject(subject.id)">
-                                 <span class="font-medium">{{ subject.name }}</span>
-                                 <span class="text-gray-500 text-sm">{{ expandedSubject === subject.id ? 'Hide' : 'View Materials' }}</span>
-                             </div>
-                             
-                             <!-- Materials List -->
-                             <div v-if="expandedSubject === subject.id" class="mt-4 bg-gray-50 rounded p-3">
-                                 <div v-if="loadingMaterials" class="text-sm text-gray-500">Loading...</div>
-                                 <ul v-else-if="subjectMaterials.length > 0" class="space-y-2">
-                                     <li v-for="mat in subjectMaterials" :key="mat.id" class="flex items-center justify-between text-sm">
-                                         <div class="flex items-center">
-                                             <span class="mr-2 uppercase text-xs font-bold px-2 py-0.5 rounded bg-gray-200">{{ mat.type }}</span>
-                                             {{ mat.title }}
-                                         </div>
-                                         <a :href="`${baseUrl}/storage/${mat.file_path}`" target="_blank" class="text-blue-600 hover:underline">Download</a>
-                                     </li>
-                                 </ul>
-                                 <div v-else class="text-sm text-gray-500">No materials available.</div>
-                             </div>
-                         </div>
-                     </div>
-                 </div>
+                    <StudentHub v-else-if="currentTab === 'Learning Hub'" 
+                        :subjects="subjects" 
+                        :base-url="baseUrl"
+                    />
 
-                 <!-- Live Classes -->
-                 <div class="bg-white rounded-lg shadow overflow-hidden">
-                     <h2 class="bg-gray-50 px-6 py-4 font-bold border-b">Live Classes</h2>
-                      <ul class="divide-y">
-                         <li v-for="cls in liveClasses" :key="cls.id" class="p-4 flex flex-col md:flex-row justify-between items-center">
-                             <div class="mb-2 md:mb-0">
-                                 <p class="font-bold">{{ cls.title }}</p>
-                                 <p class="text-sm text-gray-600">{{ new Date(cls.start_time).toLocaleString() }}</p>
-                                 <p class="text-xs text-indigo-600">{{ cls.status }}</p>
-                             </div>
-                             <a :href="cls.meeting_link" target="_blank" class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">Join Class</a>
-                         </li>
-                         <li v-if="liveClasses.length === 0" class="p-6 text-center text-gray-500">No upcoming classes.</li>
-                     </ul>
-                 </div>
-             </div>
-        </div>
+                    <LiveClassManager v-else-if="currentTab === 'Live Classes'" 
+                        :live-classes="liveClasses" 
+                    />
+
+                    <Settings v-else-if="currentTab === 'Profile'" 
+                        :student="studentProfile" 
+                        :student-name="authStore.user?.name"
+                        @save="updateProfile"
+                    />
+                </div>
+            </transition>
+        </main>
     </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue';
-import apiClient from '../../services/api';
 import { useAuthStore } from '../../stores/auth';
 import { useRouter } from 'vue-router';
+import apiClient from '../../services/api';
+
+// Components
+import Sidebar from './components/Sidebar.vue';
+import Overview from './components/Overview.vue';
+import StudentHub from './components/StudentHub.vue';
+import LiveClassManager from './components/LiveClassManager.vue';
+import Settings from './components/Settings.vue';
 
 const authStore = useAuthStore();
 const router = useRouter();
 
+const currentTab = ref('Overview');
+const isSidebarOpen = ref(false);
 const stats = ref({});
+const studentProfile = ref({});
 const subjects = ref([]);
 const liveClasses = ref([]);
-const expandedSubject = ref(null);
-const subjectMaterials = ref([]);
-const loadingMaterials = ref(false);
-const baseUrl = 'http://localhost:8000'; // Adjust for production
+const baseUrl = 'http://localhost:8000';
 
 const loadDashboard = async () => {
     try {
         const statsRes = await apiClient.get('/student/dashboard');
         stats.value = statsRes.data;
+        studentProfile.value = statsRes.data.student_profile || {};
 
         const subjectsRes = await apiClient.get('/student/subjects');
         subjects.value = subjectsRes.data;
@@ -102,25 +94,24 @@ const loadDashboard = async () => {
     }
 };
 
-const toggleSubject = async (subjectId) => {
-    if (expandedSubject.value === subjectId) {
-        expandedSubject.value = null;
-        return;
-    }
-
-    expandedSubject.value = subjectId;
-    loadingMaterials.value = true;
-    subjectMaterials.value = [];
-
+const updateProfile = async (data) => {
     try {
-        const res = await apiClient.get(`/student/subjects/${subjectId}/materials`);
-        subjectMaterials.value = res.data;
-    } finally {
-        loadingMaterials.value = false;
+        const formData = new FormData();
+        formData.append('_method', 'PUT');
+        if (data.bio) formData.append('bio', data.bio);
+        if (data.phone_number) formData.append('phone_number', data.phone_number);
+        if (data.profile_image) formData.append('profile_image', data.profile_image);
+
+        await apiClient.post('/student/profile', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        loadDashboard();
+    } catch (err) {
+        alert('Failed to update profile');
     }
 };
 
-const logout = async () => {
+const handleLogout = async () => {
     await authStore.logout();
     router.push('/login');
 };
@@ -129,3 +120,20 @@ onMounted(() => {
     loadDashboard();
 });
 </script>
+
+<style scoped>
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+</style>

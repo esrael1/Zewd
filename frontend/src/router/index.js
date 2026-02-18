@@ -30,7 +30,7 @@ const routes = [
         meta: { requiresAuth: true, role: 'student' }
     },
     {
-        path: '/class/:meetingId',
+        path: '/live-class/:meetingId',
         name: 'LiveClass',
         component: () => import('../views/LiveClass.vue'),
         meta: { requiresAuth: true }

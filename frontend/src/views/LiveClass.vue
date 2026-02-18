@@ -9,28 +9,49 @@
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount } from 'vue';
-import { useRoute } from 'vue-router';
+import { onMounted, onBeforeUnmount, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useAuthStore } from '../stores/auth';
+import apiClient from '../services/api';
 
 const route = useRoute();
+const router = useRouter();
+const authStore = useAuthStore();
 let api = null;
+const jitsiToken = ref('');
 
-onMounted(() => {
-    // Load Jitsi script
+const fetchToken = async () => {
+    try {
+        const role = authStore.user?.role || 'student';
+        const res = await apiClient.get(`/${role}/live-classes/${route.params.meetingId}/token`);
+        jitsiToken.value = res.data.token;
+    } catch (err) {
+        console.error('Failed to fetch Jitsi token', err);
+    }
+};
+
+onMounted(async () => {
+    await fetchToken();
+    
+    // Load Jitsi script from configured instance
+    const jitsiUrl = import.meta.env.VITE_JITSI_URL || 'https://meet.jit.si';
     const script = document.createElement('script');
-    script.src = 'https://meet.jit.si/external_api.js';
+    script.src = `${jitsiUrl.replace(/\/$/, '')}/external_api.js`;
     script.async = true;
     script.onload = initJitsi;
     document.body.appendChild(script);
 });
 
 const initJitsi = () => {
-    const domain = 'meet.jit.si';
+    const jitsiUrl = import.meta.env.VITE_JITSI_URL || 'https://meet.jit.si';
+    const domain = jitsiUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    
     const options = {
         roomName: route.params.meetingId,
         width: '100%',
         height: '100%',
         parentNode: document.querySelector('#jitsi-container'),
+        jwt: jitsiToken.value, // Pass the JWT token here
         configOverwrite: {
             startWithAudioMuted: true,
             startWithVideoMuted: true
@@ -47,6 +68,24 @@ const initJitsi = () => {
         },
     };
     api = new window.JitsiMeetExternalAPI(domain, options);
+
+    // Add listeners for meeting end
+    api.addEventListeners({
+        videoConferenceTerminated: handleMeetingEnd,
+        readyToClose: handleMeetingEnd
+    });
+};
+
+const handleMeetingEnd = () => {
+    const role = authStore.user?.role || 'student';
+    const redirectPath = role === 'teacher' ? '/teacher' : '/student';
+    
+    // Dispose the API and redirect
+    if (api) {
+        api.dispose();
+        api = null;
+    }
+    router.push(redirectPath);
 };
 
 onBeforeUnmount(() => {

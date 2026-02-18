@@ -1,242 +1,128 @@
 <template>
-    <div class="min-h-screen bg-gray-100 flex flex-col">
-        <!-- Navbar -->
-        <nav class="bg-indigo-600 text-white px-6 py-4 flex justify-between items-center shadow-md">
-            <h1 class="text-xl font-bold">Teacher Dashboard</h1>
-            <div class="flex items-center space-x-4">
-                 <span v-if="subscription" :class="{'bg-green-500': subscription.status === 'active', 'bg-yellow-500': subscription.status !== 'active'}" class="px-3 py-1 rounded text-sm text-white capitalize">
-                    {{ subscription.status }}
-                 </span>
-                <button @click="logout" class="bg-indigo-800 px-4 py-2 rounded hover:bg-indigo-900">Logout</button>
+    <div class="min-h-screen bg-slate-50 flex overflow-x-hidden">
+        <!-- Sidebar -->
+        <Sidebar 
+            :active-tab="currentTab" 
+            :teacher="teacherData" 
+            :teacher-name="authStore.user?.name"
+            :is-open="isSidebarOpen"
+            @select="currentTab = $event" 
+            @logout="handleLogout" 
+            @close="isSidebarOpen = false"
+        />
+
+        <!-- Mobile Header (Visible only on mobile) -->
+        <header class="fixed top-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-md z-40 flex items-center px-6 border-b border-slate-100 lg:hidden">
+            <button @click="isSidebarOpen = true" class="p-2 -ml-2 text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+            <div class="ml-4 flex items-center space-x-2">
+                <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold italic">Z</div>
+                <span class="font-bold text-slate-900 tracking-tight">ZEWD</span>
             </div>
-        </nav>
+        </header>
 
-        <div class="flex-1 p-6" v-if="subscription && subscription.status === 'active'">
-             <!-- Active Dashboard -->
-            <div class="bg-white rounded-lg shadow overflow-hidden">
-                <div class="flex border-b">
-                     <button v-for="tab in tabs" :key="tab" @click="currentTab = tab" 
-                        :class="['px-6 py-3 font-medium', currentTab === tab ? 'text-indigo-600 border-b-2 border-indigo-600' : 'text-gray-500 hover:text-gray-700']">
-                        {{ tab }}
-                     </button>
+        <!-- Main Content -->
+        <main class="flex-1 lg:ml-64 p-6 lg:p-10 min-h-screen pt-24 lg:pt-10 transition-all duration-300">
+            <transition name="fade-slide" mode="out-in">
+                <div :key="currentTab">
+                    <Overview v-if="currentTab === 'Overview'" 
+                        :stats="stats" 
+                        :teacher-name="authStore.user?.name" 
+                        @goToLive="currentTab = 'Live Classes'"
+                    />
+
+                    <StudentManager v-else-if="currentTab === 'Students'" 
+                        :students="students" 
+                        :grades="grades" 
+                        @add="addStudent"
+                    />
+
+                    <Academics v-else-if="currentTab === 'Academics'" 
+                        :grades="grades" 
+                        :subjects="subjects" 
+                        @addGrade="addGrade"
+                        @deleteGrade="deleteGrade"
+                        @addSubject="addSubject"
+                    />
+
+                    <MaterialManager v-else-if="currentTab === 'Materials'" 
+                        :materials="materials" 
+                        :subjects="subjects" 
+                        :base-url="baseUrl"
+                        @upload="uploadMaterial"
+                        @delete="deleteMaterial"
+                    />
+
+                    <LiveClassManager v-else-if="currentTab === 'Live Classes'" 
+                        :live-classes="liveClasses" 
+                        :grades="grades" 
+                        :subjects="subjects" 
+                        @create="createLiveClass"
+                        @start="startClass"
+                        @end="endClass"
+                    />
+
+                    <Settings v-else-if="currentTab === 'Settings'" 
+                        :teacher="teacherData" 
+                        :teacher-name="authStore.user?.name"
+                        @save="updateProfile"
+                    />
                 </div>
+            </transition>
+        </main>
+
+        <!-- Subscription Overlay (if needed) -->
+        <div v-if="subscription && subscription.status !== 'active'" class="fixed inset-0 z-[200] bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-6">
+            <div class="bg-white p-12 rounded-[48px] shadow-2xl max-w-lg text-center border-t-8 border-indigo-600 animate-in zoom-in duration-500">
+                <div class="w-20 h-20 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <svg class="w-10 h-10 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                </div>
+                <h2 class="text-3xl font-black text-slate-900 mb-4">Account Pending</h2>
+                <p class="mb-8 text-slate-500 font-medium leading-relaxed">Your professional academy is being verified. Access will be granted shortly after payment approval.</p>
                 
-                <div class="p-6">
-                    <!-- Overview Tab -->
-                    <div v-if="currentTab === 'Overview'">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <div class="bg-blue-50 p-6 rounded-lg">
-                                <h3 class="text-gray-500 text-sm font-bold uppercase">Total Students</h3>
-                                <p class="text-3xl font-bold text-blue-600">{{ stats.students_count }}</p>
-                            </div>
-                             <div class="bg-green-50 p-6 rounded-lg">
-                                <h3 class="text-gray-500 text-sm font-bold uppercase">Live Classes</h3>
-                                <p class="text-3xl font-bold text-green-600">{{ stats.classes_count }}</p>
-                            </div>
-                             <div class="bg-purple-50 p-6 rounded-lg">
-                                <h3 class="text-gray-500 text-sm font-bold uppercase">Materials</h3>
-                                <p class="text-3xl font-bold text-purple-600">{{ stats.materials_count }}</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Students Tab -->
-                    <div v-if="currentTab === 'Students'">
-                         <form @submit.prevent="addStudent" class="mb-6 bg-gray-50 p-4 rounded border">
-                             <h3 class="font-bold mb-3">Add Student</h3>
-                             <div class="grid grid-cols-2 gap-4">
-                                 <input v-model="newStudent.name" placeholder="Name" class="border p-2 rounded" required>
-                                 <input v-model="newStudent.email" type="email" placeholder="Email" class="border p-2 rounded" required>
-                                 <input v-model="newStudent.password" type="password" placeholder="Password" class="border p-2 rounded" required>
-                                 <select v-model="newStudent.grade_id" class="border p-2 rounded">
-                                     <option value="">Select Grade</option>
-                                     <option v-for="grade in grades" :key="grade.id" :value="grade.id">{{ grade.name }}</option>
-                                 </select>
-                             </div>
-                             <button type="submit" class="mt-3 bg-indigo-600 text-white px-4 py-2 rounded">Register Student</button>
-                         </form>
-                         
-                         <table class="w-full text-left border-collapse">
-                             <thead>
-                                 <tr class="border-b">
-                                     <th class="py-2">Name</th>
-                                     <th class="py-2">Email</th>
-                                     <th class="py-2">Grade</th>
-                                 </tr>
-                             </thead>
-                             <tbody>
-                                 <tr v-for="student in students" :key="student.id" class="border-b">
-                                     <td class="py-2">{{ student.user.name }}</td>
-                                     <td class="py-2">{{ student.user.email }}</td>
-                                     <td class="py-2">{{ student.grade?.name || 'N/A' }}</td>
-                                 </tr>
-                             </tbody>
-                         </table>
-                    </div>
-
-                    <!-- Academics Tab -->
-                    <div v-if="currentTab === 'Academics'">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <!-- Grades -->
-                            <div>
-                                <h3 class="font-bold text-lg mb-4">Grades</h3>
-                                <div class="flex gap-2 mb-4">
-                                    <input v-model="newGrade" placeholder="New Grade Name" class="border p-2 rounded w-full">
-                                    <button @click="addGrade" class="bg-indigo-600 text-white px-4 py-2 rounded">Add</button>
-                                </div>
-                                <ul class="border rounded divide-y">
-                                    <li v-for="grade in grades" :key="grade.id" class="p-3 flex justify-between items-center bg-gray-50">
-                                        {{ grade.name }}
-                                        <button @click="deleteGrade(grade.id)" class="text-red-500 text-sm">Delete</button>
-                                    </li>
-                                </ul>
-                            </div>
-                            
-                            <!-- Subjects -->
-                            <div>
-                                <h3 class="font-bold text-lg mb-4">Subjects</h3>
-                                <form @submit.prevent="addSubject" class="flex gap-2 mb-4">
-                                     <select v-model="newSubject.grade_id" class="border p-2 rounded w-1/3" required>
-                                         <option value="">Grade</option>
-                                         <option v-for="grade in grades" :key="grade.id" :value="grade.id">{{ grade.name }}</option>
-                                     </select>
-                                    <input v-model="newSubject.name" placeholder="Subject Name" class="border p-2 rounded w-full" required>
-                                    <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded">Add</button>
-                                </form>
-                                <ul class="border rounded divide-y">
-                                    <li v-for="subject in subjects" :key="subject.id" class="p-3 flex justify-between items-center bg-gray-50">
-                                        <span>{{ subject.name }} <span class="text-xs text-gray-500">({{ subject.grade?.name }})</span></span>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Materials Tab -->
-                    <div v-if="currentTab === 'Materials'">
-                         <form @submit.prevent="uploadMaterial" class="mb-6 bg-gray-50 p-4 rounded border">
-                             <div class="grid grid-cols-2 gap-4">
-                                <input v-model="newMaterial.title" placeholder="Title" class="border p-2 rounded" required>
-                                 <select v-model="newMaterial.subject_id" class="border p-2 rounded" required>
-                                     <option value="">Select Subject</option>
-                                     <option v-for="sub in subjects" :key="sub.id" :value="sub.id">{{ sub.name }} ({{ sub.grade?.name }})</option>
-                                 </select>
-                                 <select v-model="newMaterial.type" class="border p-2 rounded">
-                                     <option value="pdf">PDF</option>
-                                     <option value="video">Video</option>
-                                     <option value="image">Image</option>
-                                     <option value="other">Other</option>
-                                 </select>
-                                 <input type="file" ref="fileInput" class="border p-2 rounded bg-white" required>
-                             </div>
-                             <button type="submit" class="mt-3 bg-indigo-600 text-white px-4 py-2 rounded">Upload Material</button>
-                         </form>
-                         
-                         <ul>
-                             <li v-for="mat in materials" :key="mat.id" class="p-3 border-b flex justify-between">
-                                 <div>
-                                     <p class="font-bold">{{ mat.title }}</p>
-                                     <p class="text-sm text-gray-500">{{ mat.type }} - {{ mat.subject?.name }}</p>
-                                 </div>
-                                 <button @click="deleteMaterial(mat.id)" class="text-red-500">Delete</button>
-                             </li>
-                         </ul>
-                    </div>
-
-                    <!-- Live Classes Tab -->
-                    <div v-if="currentTab === 'Live Classes'">
-                        <form @submit.prevent="createLiveClass" class="mb-6 bg-gray-50 p-4 rounded border">
-                             <div class="grid grid-cols-3 gap-4">
-                                <input v-model="newClass.title" placeholder="Class Title" class="border p-2 rounded" required>
-                                <select v-model="newClass.grade_id" class="border p-2 rounded" @change="filterSubjects" required>
-                                     <option value="">Select Grade</option>
-                                     <option v-for="grade in grades" :key="grade.id" :value="grade.id">{{ grade.name }}</option>
-                                </select>
-                                <select v-model="newClass.subject_id" class="border p-2 rounded" required>
-                                     <option value="">Select Subject</option>
-                                     <option v-for="sub in filteredSubjects" :key="sub.id" :value="sub.id">{{ sub.name }}</option>
-                                </select>
-                                <input v-model="newClass.start_time" type="datetime-local" class="border p-2 rounded" required>
-                             </div>
-                             <button type="submit" class="mt-3 bg-indigo-600 text-white px-4 py-2 rounded">Schedule Class</button>
-                        </form>
-                        
-                        <div v-for="cls in liveClasses" :key="cls.id" class="p-4 border rounded mb-4 flex justify-between items-center bg-white shadow-sm">
-                            <div>
-                                <h3 class="font-bold text-lg">{{ cls.title }}</h3>
-                                <p class="text-gray-600">{{ new Date(cls.start_time).toLocaleString() }}</p>
-                                <a :href="cls.meeting_link" target="_blank" class="text-blue-600 underline text-sm break-all">{{ cls.meeting_link }}</a>
-                            </div>
-                            <div class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold uppercase tracking-wide">
-                                {{ cls.status }}
-                            </div>
-                        </div>
-                    </div>
+                <div v-if="!subscription.payment_screenshot" class="space-y-4">
+                     <input type="file" ref="screenshotInput" class="w-full px-6 py-4 bg-slate-50 rounded-2xl border-none font-bold text-sm">
+                     <button @click="uploadSubscription" class="w-full bg-indigo-600 text-white py-5 rounded-3xl font-black shadow-xl shadow-indigo-600/30 hover:scale-105 transition-transform mt-4">Submit Payment Reference</button>
+                </div>
+                <div v-else class="py-4 bg-green-50 text-green-700 rounded-3xl font-bold flex items-center justify-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    Verification is under way
                 </div>
             </div>
-        </div>
-
-        <div v-else-if="subscription" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <div class="bg-white p-8 rounded-lg shadow-lg max-w-md">
-                <h2 class="text-2xl font-bold mb-4">Subscription Required</h2>
-                <p class="mb-6 text-gray-600">Your account needs an active subscription to access the dashboard. Please upload your payment screenshot.</p>
-                
-                <div class="mb-4">
-                    <p class="font-bold">Pending Approval...</p>
-                    <p class="text-sm">We are reviewing your submission.</p>
-                </div>
-                
-                <div v-if="!subscription.payment_screenshot"> 
-                    <!-- Simple Plan Selection for Demo -->
-                     <select v-model="selectedPlan" class="w-full border p-2 rounded mb-4">
-                         <option value="1">Standard Plan</option>
-                     </select>
-                     <input type="file" ref="screenshotInput" class="w-full border p-2 rounded mb-4">
-                     <button @click="uploadSubscription" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700">Submit Payment</button>
-                </div>
-            </div>
-        </div>
-        
-        <div v-else class="flex-1 flex items-center justify-center">
-            Loading...
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
-import apiClient from '../../services/api';
+import { ref, onMounted } from 'vue';
 import { useAuthStore } from '../../stores/auth';
 import { useRouter } from 'vue-router';
+import apiClient from '../../services/api';
+
+// Components
+import Sidebar from './components/Sidebar.vue';
+import Overview from './components/Overview.vue';
+import StudentManager from './components/StudentManager.vue';
+import MaterialManager from './components/MaterialManager.vue';
+import LiveClassManager from './components/LiveClassManager.vue';
+import Academics from './components/Academics.vue';
+import Settings from './components/Settings.vue';
 
 const authStore = useAuthStore();
 const router = useRouter();
 
 const currentTab = ref('Overview');
-const tabs = ['Overview', 'Students', 'Academics', 'Materials', 'Live Classes'];
+const isSidebarOpen = ref(false);
 const stats = ref({});
 const subscription = ref(null);
+const teacherData = ref({});
 const students = ref([]);
 const grades = ref([]);
 const subjects = ref([]);
 const materials = ref([]);
 const liveClasses = ref([]);
-
-// Forms
-const newStudent = ref({ name: '', email: '', password: '', grade_id: '' });
-const newGrade = ref('');
-const newSubject = ref({ grade_id: '', name: '' });
-const newMaterial = ref({ title: '', subject_id: '', type: 'pdf' });
-const fileInput = ref(null);
-const newClass = ref({ title: '', grade_id: '', subject_id: '', start_time: '' });
-
-// Subscription
-const selectedPlan = ref(1);
-const screenshotInput = ref(null);
-
-const filteredSubjects = computed(() => {
-    return subjects.value.filter(s => s.grade_id == newClass.value.grade_id);
-});
+const baseUrl = 'http://localhost:8000';
 
 const loadDashboard = async () => {
     try {
@@ -246,8 +132,8 @@ const loadDashboard = async () => {
         if (subscription.value.status === 'active') {
              const dashRes = await apiClient.get('/teacher/dashboard');
              stats.value = dashRes.data;
+             teacherData.value = dashRes.data.teacher_profile || {};
              
-             // Load all data
              const [stu, gra, sub, mat, liv] = await Promise.all([
                  apiClient.get('/teacher/students'),
                  apiClient.get('/teacher/grades'),
@@ -267,32 +153,18 @@ const loadDashboard = async () => {
     }
 };
 
-const addStudent = async () => {
-    if (!newStudent.value.name || !newStudent.value.email || !newStudent.value.password) {
-        alert('Please fill in all required fields');
-        return;
-    }
+const addStudent = async (data) => {
     try {
-        await apiClient.post('/teacher/students', newStudent.value);
-        newStudent.value = { name: '', email: '', password: '', grade_id: '' };
+        await apiClient.post('/teacher/students', data);
         loadDashboard();
     } catch (err) {
-        alert(err.response?.data?.message || 'Failed to add student');
+        alert('Failed to add student');
     }
 };
 
-const addGrade = async () => {
-    if (!newGrade.value.trim()) {
-        alert('Grade name is required');
-        return;
-    }
-    try {
-        await apiClient.post('/teacher/grades', { name: newGrade.value });
-        newGrade.value = '';
-        loadDashboard();
-    } catch (err) {
-        alert(err.response?.data?.message || 'Failed to add grade');
-    }
+const addGrade = async (name) => {
+    await apiClient.post('/teacher/grades', { name });
+    loadDashboard();
 };
 
 const deleteGrade = async (id) => {
@@ -300,32 +172,15 @@ const deleteGrade = async (id) => {
     loadDashboard();
 };
 
-const addSubject = async () => {
-    if (!newSubject.value.name || !newSubject.value.grade_id) {
-        alert('Subject name and grade are required');
-        return;
-    }
-    try {
-        await apiClient.post('/teacher/subjects', newSubject.value);
-        newSubject.value = { grade_id: '', name: '' };
-        loadDashboard();
-    } catch (err) {
-        alert(err.response?.data?.message || 'Failed to add subject');
-    }
+const addSubject = async (data) => {
+    await apiClient.post('/teacher/subjects', data);
+    loadDashboard();
 };
 
-const uploadMaterial = async () => {
-    const formData = new FormData();
-    formData.append('title', newMaterial.value.title);
-    formData.append('subject_id', newMaterial.value.subject_id);
-    formData.append('type', newMaterial.value.type);
-    formData.append('file', fileInput.value.files[0]);
-
+const uploadMaterial = async (formData) => {
     await apiClient.post('/teacher/materials', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
     });
-    newMaterial.value = { title: '', subject_id: '', type: 'pdf' };
-    fileInput.value.value = null; // Reset file input
     loadDashboard();
 };
 
@@ -334,24 +189,49 @@ const deleteMaterial = async (id) => {
     loadDashboard();
 };
 
-const createLiveClass = async () => {
-    await apiClient.post('/teacher/live-classes', newClass.value);
-    newClass.value = { title: '', grade_id: '', subject_id: '', start_time: '' };
+const createLiveClass = async (data) => {
+    await apiClient.post('/teacher/live-classes', data);
     loadDashboard();
 };
 
-const uploadSubscription = async () => {
-    const formData = new FormData();
-    formData.append('plan_id', selectedPlan.value);
-    formData.append('screenshot', screenshotInput.value.files[0]);
-    
-    await apiClient.post('/teacher/subscription', formData, {
-         headers: { 'Content-Type': 'multipart/form-data' }
-    });
+const startClass = async (meetingId) => {
+    try {
+        await apiClient.post(`/teacher/live-classes/${meetingId}/start`);
+        loadDashboard();
+        window.open(`/live-class/${meetingId}`, '_blank');
+    } catch (err) {
+        alert('Failed to start class');
+    }
+};
+
+const endClass = async (meetingId) => {
+    if (!confirm('Stop session for all?')) return;
+    await apiClient.post(`/teacher/live-classes/${meetingId}/end`);
     loadDashboard();
 };
 
-const logout = async () => {
+const updateProfile = async (data) => {
+    try {
+        const formData = new FormData();
+        formData.append('_method', 'PUT'); // Laravel requirement for spoofing PUT with FormData
+        if (data.academy_name) formData.append('academy_name', data.academy_name);
+        if (data.bio) formData.append('bio', data.bio);
+        if (data.specialization) formData.append('specialization', data.specialization);
+        if (data.phone_number) formData.append('phone_number', data.phone_number);
+        if (data.social_links) formData.append('social_links', JSON.stringify(data.social_links));
+        if (data.profile_image) formData.append('profile_image', data.profile_image);
+
+        await apiClient.post('/teacher/profile', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        loadDashboard();
+    } catch (err) {
+        console.error(err);
+        alert('Failed to update profile');
+    }
+};
+
+const handleLogout = async () => {
     await authStore.logout();
     router.push('/login');
 };
@@ -360,3 +240,20 @@ onMounted(() => {
     loadDashboard();
 });
 </script>
+
+<style scoped>
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+</style>

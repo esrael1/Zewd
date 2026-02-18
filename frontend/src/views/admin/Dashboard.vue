@@ -1,117 +1,181 @@
 <template>
-    <div class="min-h-screen bg-gray-100 p-6">
-        <h1 class="text-3xl font-bold mb-6">Admin Dashboard</h1>
+    <div class="min-h-screen bg-slate-50 flex overflow-x-hidden">
+        <!-- Sidebar -->
+        <Sidebar 
+            :active-tab="currentTab" 
+            :user-name="authStore.user?.name"
+            :is-open="isSidebarOpen"
+            @select="currentTab = $event" 
+            @logout="handleLogout" 
+            @close="isSidebarOpen = false"
+        />
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Teachers Management -->
-            <div class="bg-white p-6 rounded-lg shadow">
-                <h2 class="text-xl font-bold mb-4">Pending Teachers</h2>
-                <div v-if="loading.teachers">Loading...</div>
-                <ul v-else class="divide-y">
-                    <li v-for="teacher in teachers" :key="teacher.id" class="py-3 flex justify-between items-center">
-                        <div>
-                            <p class="font-bold">{{ teacher.user.name }}</p>
-                            <p class="text-sm text-gray-600">{{ teacher.academy_name }}</p>
-                        </div>
-                        <div class="space-x-2">
-                             <button @click="approveTeacher(teacher.id)" class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-sm">Approve</button>
-                             <button @click="rejectTeacher(teacher.id)" class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm">Reject</button>
-                        </div>
-                    </li>
-                    <li v-if="teachers.length === 0" class="text-gray-500 text-center py-4">No pending teachers</li>
-                </ul>
+        <!-- Mobile Header -->
+        <header class="fixed top-0 left-0 right-0 h-16 bg-white/80 backdrop-blur-md z-40 flex items-center px-6 border-b border-slate-100 lg:hidden">
+            <button @click="isSidebarOpen = true" class="p-2 -ml-2 text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+            <div class="ml-4 flex items-center space-x-2">
+                <div class="w-8 h-8 bg-rose-600 rounded-lg flex items-center justify-center text-white font-bold italic text-sm">Z</div>
+                <span class="font-bold text-slate-900 tracking-tight text-sm">ZEWD ADMIN</span>
             </div>
+        </header>
 
-            <!-- Plans Management -->
-            <div class="bg-white p-6 rounded-lg shadow">
-                <h2 class="text-xl font-bold mb-4">Subscription Plans</h2>
-                 <form @submit.prevent="createPlan" class="mb-4 flex gap-2">
-                    <input v-model="newPlan.name" placeholder="Name" class="border p-2 rounded w-full" required>
-                    <input v-model="newPlan.price" placeholder="Price" type="number" class="border p-2 rounded w-24" required>
-                    <input v-model="newPlan.duration_days" placeholder="Days" type="number" class="border p-2 rounded w-20" required>
-                     <input v-model="newPlan.max_students" placeholder="Max Students" type="number" class="border p-2 rounded w-32" required>
-                    <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded">Add</button>
-                </form>
+        <!-- Main Content -->
+        <main class="flex-1 lg:ml-64 p-6 lg:p-10 min-h-screen pt-24 lg:pt-10 transition-all duration-300">
+            <transition name="fade-slide" mode="out-in">
+                <div :key="currentTab">
+                    <SystemOverview v-if="currentTab === 'Overview'" 
+                        :stats="stats" 
+                        @select="currentTab = $event"
+                    />
 
-                <ul class="divide-y">
-                    <li v-for="plan in plans" :key="plan.id" class="py-3 flex justify-between items-center">
-                        <div>
-                            <p class="font-bold">{{ plan.name }} - ${{ plan.price }}</p>
-                            <p class="text-xs text-gray-500">{{ plan.duration_days }} days | Max {{ plan.max_students }} students</p>
-                        </div>
-                        <button @click="deletePlan(plan.id)" class="text-red-500 hover:text-red-700">Delete</button>
-                    </li>
-                </ul>
-            </div>
-        </div>
-        
-        <div class="mt-8 text-center">
-            <button @click="logout" class="text-red-600 hover:underline">Logout</button>
-        </div>
+                    <TeacherApprovalHub v-else-if="currentTab === 'Teachers'" 
+                        :teachers="teachers" 
+                        @approve="approveTeacher"
+                        @reject="rejectTeacher"
+                    />
+
+                    <SubscriptionVault v-else-if="currentTab === 'Subscriptions'" 
+                        :subscriptions="subscriptions" 
+                        @approve="approveSubscription"
+                    />
+
+                    <UniversalStudentDirectory v-else-if="currentTab === 'Students'" 
+                        :students="students" 
+                    />
+
+                    <PlanArchitect v-else-if="currentTab === 'Plans'" 
+                        :plans="plans" 
+                        @save="handlePlanSave"
+                        @delete="deletePlan"
+                    />
+                </div>
+            </transition>
+        </main>
     </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue';
-import apiClient from '../../services/api';
 import { useAuthStore } from '../../stores/auth';
 import { useRouter } from 'vue-router';
+import apiClient from '../../services/api';
 
-const teachers = ref([]);
-const plans = ref([]);
-const loading = ref({ teachers: true, plans: true });
-const newPlan = ref({ name: '', price: '', duration_days: '', max_students: 50 });
+// Components
+import Sidebar from './components/Sidebar.vue';
+import SystemOverview from './components/SystemOverview.vue';
+import TeacherApprovalHub from './components/TeacherApprovalHub.vue';
+import SubscriptionVault from './components/SubscriptionVault.vue';
+import PlanArchitect from './components/PlanArchitect.vue';
+import UniversalStudentDirectory from './components/UniversalStudentDirectory.vue';
+
 const authStore = useAuthStore();
 const router = useRouter();
 
-const fetchTeachers = async () => {
-    try {
-        const response = await apiClient.get('/admin/teachers?status=pending');
-        teachers.value = response.data;
-    } finally {
-        loading.value.teachers = false;
-    }
-};
+const currentTab = ref('Overview');
+const isSidebarOpen = ref(false);
+const stats = ref({});
+const teachers = ref([]);
+const subscriptions = ref([]);
+const students = ref([]);
+const plans = ref([]);
 
-const fetchPlans = async () => {
+const loadDashboardData = async () => {
     try {
-        const response = await apiClient.get('/admin/plans');
-        plans.value = response.data;
-    } finally {
-        loading.value.plans = false;
+        const statsRes = await apiClient.get('/admin/dashboard');
+        stats.value = statsRes.data;
+
+        const teachersRes = await apiClient.get('/admin/teachers');
+        teachers.value = teachersRes.data;
+
+        const subsRes = await apiClient.get('/admin/subscriptions');
+        subscriptions.value = subsRes.data;
+
+        const studentsRes = await apiClient.get('/admin/students');
+        students.value = studentsRes.data;
+
+        const plansRes = await apiClient.get('/admin/plans');
+        plans.value = plansRes.data;
+    } catch (e) {
+        console.error('Failed to load admin data', e);
     }
 };
 
 const approveTeacher = async (id) => {
-    await apiClient.post(`/admin/teachers/${id}/approve`);
-    fetchTeachers();
-};
-
-const rejectTeacher = async (id) => {
-    await apiClient.post(`/admin/teachers/${id}/reject`);
-    fetchTeachers();
-};
-
-const createPlan = async () => {
-    await apiClient.post('/admin/plans', newPlan.value);
-    newPlan.value = { name: '', price: '', duration_days: '', max_students: 50 };
-    fetchPlans();
-};
-
-const deletePlan = async (id) => {
-    if(confirm('Delete this plan?')) {
-        await apiClient.delete(`/admin/plans/${id}`);
-        fetchPlans();
+    try {
+        await apiClient.post(`/admin/teachers/${id}/approve`);
+        loadDashboardData();
+    } catch (e) {
+        alert('Failed to approve teacher');
     }
 };
 
-const logout = async () => {
+const rejectTeacher = async (id) => {
+    try {
+        await apiClient.post(`/admin/teachers/${id}/reject`);
+        loadDashboardData();
+    } catch (e) {
+        alert('Failed to reject teacher');
+    }
+};
+
+const approveSubscription = async (id) => {
+    try {
+        await apiClient.post(`/admin/subscriptions/${id}/approve`);
+        loadDashboardData();
+    } catch (e) {
+        alert('Failed to activate subscription');
+    }
+};
+
+const handlePlanSave = async (plan) => {
+    try {
+        if (plan.id) {
+            await apiClient.put(`/admin/plans/${plan.id}`, plan);
+        } else {
+            await apiClient.post('/admin/plans', plan);
+        }
+        loadDashboardData();
+    } catch (e) {
+        alert('Failed to save plan');
+    }
+};
+
+const deletePlan = async (id) => {
+    if (confirm('Permanently delete this platform tier?')) {
+        try {
+            await apiClient.delete(`/admin/plans/${id}`);
+            loadDashboardData();
+        } catch (e) {
+            alert('Failed to delete plan');
+        }
+    }
+};
+
+const handleLogout = async () => {
     await authStore.logout();
     router.push('/login');
 };
 
 onMounted(() => {
-    fetchTeachers();
-    fetchPlans();
+    loadDashboardData();
 });
 </script>
+
+<style scoped>
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+</style>
