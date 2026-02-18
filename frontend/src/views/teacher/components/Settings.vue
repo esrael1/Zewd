@@ -78,6 +78,35 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Security Section -->
+                <div class="bg-white p-10 rounded-[40px] shadow-sm border border-slate-100 space-y-6">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xl font-black text-slate-900">Security & Privacy</h3>
+                        <span class="px-3 py-1 bg-amber-50 text-amber-600 text-[10px] font-black uppercase rounded-lg tracking-widest">Update Required</span>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Current Password</label>
+                            <input v-model="securityData.current_password" type="password" class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-amber-500 font-bold" placeholder="••••••••" />
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">New Password</label>
+                                <input v-model="securityData.password" type="password" class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-amber-500 font-bold" placeholder="••••••••" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Confirm New Password</label>
+                                <input v-model="securityData.password_confirmation" type="password" class="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-amber-500 font-bold" placeholder="••••••••" />
+                            </div>
+                        </div>
+                        <button @click="updatePassword" :disabled="updatingPass" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-black shadow-lg hover:bg-slate-800 transition-all disabled:opacity-50 flex items-center justify-center">
+                            <span v-if="updatingPass" class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></span>
+                            Update Security Credentials
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -91,9 +120,10 @@ const props = defineProps({
     teacherName: String
 });
 
-const emit = defineEmits(['save']);
+const emit = defineEmits(['save', 'updatePassword']);
 
 const saving = ref(false);
+const updatingPass = ref(false);
 const profileData = ref({
     academy_name: props.teacher?.academy_name || '',
     bio: props.teacher?.bio || '',
@@ -102,6 +132,26 @@ const profileData = ref({
     profile_image_path: props.teacher?.profile_image_path || null,
     social_links: props.teacher?.social_links || { twitter: '', linkedin: '', website: '' }
 });
+
+const securityData = ref({
+    current_password: '',
+    password: '',
+    password_confirmation: ''
+});
+
+const updatePassword = async () => {
+    if (!securityData.value.current_password || !securityData.value.password) {
+        alert('Please fill in password fields');
+        return;
+    }
+    updatingPass.value = true;
+    try {
+        await emit('updatePassword', securityData.value);
+        securityData.value = { current_password: '', password: '', password_confirmation: '' };
+    } finally {
+        updatingPass.value = false;
+    }
+};
 
 const socials = [
     { id: 'twitter', placeholder: 'Twitter Profile URL', icon: 'TwitterIcon' },

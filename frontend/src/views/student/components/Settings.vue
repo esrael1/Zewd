@@ -51,6 +51,41 @@
                     </button>
                 </div>
             </form>
+
+            <div class="p-10 bg-slate-50/50 space-y-8 border-t border-slate-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900">Security & Privacy</h3>
+                        <p class="text-slate-500 text-sm font-medium">Protect your account with a strong password.</p>
+                    </div>
+                </div>
+
+                <div class="space-y-6 max-w-2xl">
+                    <div class="space-y-2">
+                        <label class="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Current Password</label>
+                        <input v-model="securityData.current_password" type="password" placeholder="••••••••" 
+                            class="w-full px-6 py-4 bg-white border-none rounded-2xl focus:ring-4 focus:ring-emerald-500/10 font-bold transition-all">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-xs font-black text-slate-400 uppercase tracking-widest px-1">New Password</label>
+                            <input v-model="securityData.password" type="password" placeholder="••••••••" 
+                                class="w-full px-6 py-4 bg-white border-none rounded-2xl focus:ring-4 focus:ring-emerald-500/10 font-bold transition-all">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-xs font-black text-slate-400 uppercase tracking-widest px-1">Confirm New Password</label>
+                            <input v-model="securityData.password_confirmation" type="password" placeholder="••••••••" 
+                                class="w-full px-6 py-4 bg-white border-none rounded-2xl focus:ring-4 focus:ring-emerald-500/10 font-bold transition-all">
+                        </div>
+                    </div>
+
+                    <button @click="updatePassword" :disabled="updatingPass" class="w-full py-5 bg-slate-900 text-white rounded-[24px] font-black shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center disabled:opacity-50">
+                        <span v-if="updatingPass" class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-3"></span>
+                        Update Security Credentials
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </template>
@@ -63,12 +98,33 @@ const props = defineProps({
     studentName: String
 });
 
-defineEmits(['save']);
+const emit = defineEmits(['save', 'updatePassword']);
 
+const updatingPass = ref(false);
 const profileData = ref({
     ...props.student,
     profile_image: null
 });
+
+const securityData = ref({
+    current_password: '',
+    password: '',
+    password_confirmation: ''
+});
+
+const updatePassword = async () => {
+    if (!securityData.value.current_password || !securityData.value.password) {
+        alert('Please fill in password fields');
+        return;
+    }
+    updatingPass.value = true;
+    try {
+        await emit('updatePassword', securityData.value);
+        securityData.value = { current_password: '', password: '', password_confirmation: '' };
+    } finally {
+        updatingPass.value = false;
+    }
+};
 
 const handleAvatarUpload = (e) => {
     const file = e.target.files[0];

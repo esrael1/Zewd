@@ -47,6 +47,7 @@
                         :student="studentProfile" 
                         :student-name="authStore.user?.name"
                         @save="updateProfile"
+                        @updatePassword="handlePasswordUpdate"
                     />
                 </div>
             </transition>
@@ -108,6 +109,16 @@ const updateProfile = async (data) => {
         loadDashboard();
     } catch (err) {
         alert('Failed to update profile');
+    }
+};
+
+const handlePasswordUpdate = async (data) => {
+    try {
+        await apiClient.put('/update-password', data);
+        alert('Password updated successfully!');
+    } catch (err) {
+        console.error(err);
+        alert(err.response?.data?.message || 'Failed to update password');
     }
 };
 

@@ -17,10 +17,22 @@
             <div class="flex-1 p-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div v-for="grade in grades" :key="grade.id" class="p-4 bg-slate-50 rounded-2xl flex items-center justify-between group hover:bg-white hover:shadow-xl hover:shadow-indigo-500/5 transition-all">
-                        <span class="font-black text-slate-700 tracking-tight">{{ grade.name }}</span>
-                        <button @click="$emit('deleteGrade', grade.id)" class="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
-                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        </button>
+                        <div class="flex-1">
+                            <input v-if="editingGradeId === grade.id" v-model="editGradeName" @keyup.enter="saveGradeEdit(grade.id)" 
+                                class="w-full bg-white border-2 border-indigo-100 rounded-lg px-2 py-1 font-black text-slate-700 outline-none">
+                            <span v-else class="font-black text-slate-700 tracking-tight">{{ grade.name }}</span>
+                        </div>
+                        <div class="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button v-if="editingGradeId === grade.id" @click="saveGradeEdit(grade.id)" class="text-emerald-500 hover:scale-110 transition-transform p-1">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </button>
+                            <button v-else @click="startGradeEdit(grade)" class="text-slate-400 hover:text-indigo-600 transition-colors p-1">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            </button>
+                            <button @click="$emit('deleteGrade', grade.id)" class="text-slate-300 hover:text-red-500 transition-colors p-1">
+                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -45,13 +57,23 @@
                 </form>
             </div>
             <div class="flex-1 p-8 space-y-3">
-                <div v-for="subject in subjects" :key="subject.id" class="flex items-center space-x-4 p-1 rounded-2xl">
-                    <div class="w-12 h-12 bg-white border-2 border-slate-50 shadow-sm rounded-xl flex items-center justify-center text-indigo-600 font-black shrink-0">
+                <div v-for="subject in subjects" :key="subject.id" class="flex items-center space-x-4 p-1 rounded-2xl group hover:bg-slate-50 transition-colors">
+                    <div class="w-12 h-12 bg-white border-2 border-slate-50 shadow-sm rounded-xl flex items-center justify-center text-indigo-600 font-black shrink-0 group-hover:border-indigo-100 transition-colors">
                         {{ subject.name.charAt(0) }}
                     </div>
                     <div class="flex-1 min-w-0">
-                        <p class="font-black text-slate-900 truncate">{{ subject.name }}</p>
+                        <input v-if="editingSubjectId === subject.id" v-model="editSubjectName" @keyup.enter="saveSubjectEdit(subject.id)" 
+                                class="w-full bg-white border-2 border-indigo-100 rounded-lg px-2 py-1 font-black text-slate-900 outline-none">
+                        <p v-else class="font-black text-slate-900 truncate">{{ subject.name }}</p>
                         <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">{{ subject.grade?.name }}</p>
+                    </div>
+                    <div class="opacity-0 group-hover:opacity-100 transition-opacity">
+                         <button v-if="editingSubjectId === subject.id" @click="saveSubjectEdit(subject.id)" class="text-emerald-500 hover:scale-110 transition-transform p-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        </button>
+                        <button v-else @click="startSubjectEdit(subject)" class="text-slate-300 hover:text-indigo-600 transition-colors p-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -67,10 +89,37 @@ const props = defineProps({
     subjects: Array
 });
 
-const emit = defineEmits(['addGrade', 'deleteGrade', 'addSubject']);
+const emit = defineEmits(['addGrade', 'deleteGrade', 'addSubject', 'updateGrade', 'updateSubject']);
 
 const newGrade = ref('');
 const newSubject = ref({ grade_id: '', name: '' });
+
+const editingGradeId = ref(null);
+const editGradeName = ref('');
+const editingSubjectId = ref(null);
+const editSubjectName = ref('');
+
+const startGradeEdit = (grade) => {
+    editingGradeId.value = grade.id;
+    editGradeName.value = grade.name;
+};
+
+const saveGradeEdit = (id) => {
+    if (!editGradeName.value.trim()) return;
+    emit('updateGrade', { id, name: editGradeName.value });
+    editingGradeId.value = null;
+};
+
+const startSubjectEdit = (subject) => {
+    editingSubjectId.value = subject.id;
+    editSubjectName.value = subject.name;
+};
+
+const saveSubjectEdit = (id) => {
+    if (!editSubjectName.value.trim()) return;
+    emit('updateSubject', { id, name: editSubjectName.value });
+    editingSubjectId.value = null;
+};
 
 const handleAddGrade = () => {
     if (!newGrade.value.trim()) return;

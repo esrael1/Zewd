@@ -50,6 +50,11 @@
                         @save="handlePlanSave"
                         @delete="deletePlan"
                     />
+
+                    <Settings v-else-if="currentTab === 'Settings'" 
+                        :user-name="authStore.user?.name"
+                        @updatePassword="handlePasswordUpdate"
+                    />
                 </div>
             </transition>
         </main>
@@ -69,6 +74,7 @@ import TeacherApprovalHub from './components/TeacherApprovalHub.vue';
 import SubscriptionVault from './components/SubscriptionVault.vue';
 import PlanArchitect from './components/PlanArchitect.vue';
 import UniversalStudentDirectory from './components/UniversalStudentDirectory.vue';
+import Settings from './components/Settings.vue';
 
 const authStore = useAuthStore();
 const router = useRouter();
@@ -150,6 +156,16 @@ const deletePlan = async (id) => {
         } catch (e) {
             alert('Failed to delete plan');
         }
+    }
+};
+
+const handlePasswordUpdate = async (data) => {
+    try {
+        await apiClient.put('/update-password', data);
+        alert('Admin password updated successfully!');
+    } catch (err) {
+        console.error(err);
+        alert(err.response?.data?.message || 'Failed to update admin password');
     }
 };
 

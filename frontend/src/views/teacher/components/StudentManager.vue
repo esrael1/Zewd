@@ -46,10 +46,30 @@
                 </div>
 
                 <div class="flex items-center justify-between pt-4 border-t border-slate-50">
-                    <div class="flex -space-x-2">
-                         <div v-for="i in 3" :key="i" class="w-6 h-6 rounded-full bg-slate-200 border-2 border-white"></div>
+                    <div class="flex items-center space-x-2">
+                        <span :class="[
+                            'px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border',
+                            student.status === 'active' 
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100' 
+                                : 'bg-red-50 text-red-600 border-red-100'
+                        ]">
+                            {{ student.status }}
+                        </span>
                     </div>
-                    <button class="text-indigo-600 text-sm font-black hover:text-indigo-700">View Profile</button>
+                    <div class="flex items-center space-x-2">
+                        <button @click="$emit('toggleStatus', student.id)" 
+                            :class="[
+                                'p-2 rounded-xl transition-all duration-200',
+                                student.status === 'active' 
+                                    ? 'text-slate-400 hover:text-red-500 hover:bg-red-50' 
+                                    : 'text-slate-400 hover:text-emerald-500 hover:bg-emerald-50'
+                            ]"
+                            :title="student.status === 'active' ? 'Suspend Student' : 'Activate Student'">
+                            <svg v-if="student.status === 'active'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path></svg>
+                            <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </button>
+                        <button class="text-indigo-600 text-sm font-black hover:text-indigo-700">View Profile</button>
+                    </div>
                 </div>
             </div>
             

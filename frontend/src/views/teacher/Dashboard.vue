@@ -36,6 +36,7 @@
                         :students="students" 
                         :grades="grades" 
                         @add="addStudent"
+                        @toggleStatus="toggleStudentStatus"
                     />
 
                     <Academics v-else-if="currentTab === 'Academics'" 
@@ -43,7 +44,9 @@
                         :subjects="subjects" 
                         @addGrade="addGrade"
                         @deleteGrade="deleteGrade"
+                        @updateGrade="updateGrade"
                         @addSubject="addSubject"
+                        @updateSubject="updateSubject"
                     />
 
                     <MaterialManager v-else-if="currentTab === 'Materials'" 
@@ -67,6 +70,7 @@
                         :teacher="teacherData" 
                         :teacher-name="authStore.user?.name"
                         @save="updateProfile"
+                        @updatePassword="handlePasswordUpdate"
                     />
                 </div>
             </transition>
@@ -162,9 +166,30 @@ const addStudent = async (data) => {
     }
 };
 
+const toggleStudentStatus = async (id) => {
+    try {
+        const response = await apiClient.post(`/teacher/students/${id}/toggle-status`);
+        const student = students.value.find(s => s.id === id);
+        if (student) student.status = response.data.status;
+    } catch (err) {
+        console.error(err);
+        alert('Failed to update student status');
+    }
+};
+
 const addGrade = async (name) => {
     await apiClient.post('/teacher/grades', { name });
     loadDashboard();
+};
+
+const updateGrade = async ({ id, name }) => {
+    try {
+        await apiClient.put(`/teacher/grades/${id}`, { name });
+        loadDashboard();
+    } catch (err) {
+        console.error(err);
+        alert('Failed to update grade');
+    }
 };
 
 const deleteGrade = async (id) => {
@@ -175,6 +200,16 @@ const deleteGrade = async (id) => {
 const addSubject = async (data) => {
     await apiClient.post('/teacher/subjects', data);
     loadDashboard();
+};
+
+const updateSubject = async ({ id, name }) => {
+    try {
+        await apiClient.put(`/teacher/subjects/${id}`, { name });
+        loadDashboard();
+    } catch (err) {
+        console.error(err);
+        alert('Failed to update subject');
+    }
 };
 
 const uploadMaterial = async (formData) => {
@@ -228,6 +263,16 @@ const updateProfile = async (data) => {
     } catch (err) {
         console.error(err);
         alert('Failed to update profile');
+    }
+};
+
+const handlePasswordUpdate = async (data) => {
+    try {
+        await apiClient.put('/update-password', data);
+        alert('Password updated successfully!');
+    } catch (err) {
+        console.error(err);
+        alert(err.response?.data?.message || 'Failed to update password');
     }
 };
 
